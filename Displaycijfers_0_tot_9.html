@@ -1,0 +1,46 @@
+<!doctype html><html lang="nl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Displaycijfers: Herkenning van 0 tot 9</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5f4ef;color:#1d3232;font:16px/1.45 "Segoe UI",Arial,sans-serif}main{max-width:1120px;margin:auto;padding:12px 18px 40px}h1,h2{font-family:Georgia,serif;font-weight:normal}h1{font-size:clamp(22px,2.5vw,30px);margin:0;padding-bottom:7px;border-bottom:2px solid #173d39}section{background:white;padding:12px 16px;border:1px solid #d7dcd7;border-radius:9px;margin:8px 0}.toolbar{display:flex;align-items:center;gap:6px;overflow:auto;padding:5px 3px;white-space:nowrap}.toolbar strong{margin-right:6px}button{background:#192924;border:1px solid #314a42;border-radius:5px;padding:3px 7px;cursor:pointer;display:flex}button svg{width:18px;height:31px}button[aria-pressed=true]{outline:3px solid #368155;outline-offset:1px}button:focus-visible{outline:3px solid #b86b15}output{font-weight:650;color:#19613c;margin-left:12px}.scroll{overflow:auto}.network{min-width:820px}.drawing{width:100%;height:auto;display:block}.drawing text{text-anchor:middle;font:14px "Segoe UI",Arial;fill:#243d36}.drawing .label{font-weight:600}.drawing .value{font-weight:650;dominant-baseline:central}.drawing .winner{fill:white}.drawing .index{text-anchor:start}.weights{display:grid;grid-template-columns:65fr 210fr 215fr 360fr 70fr;background:#f1f5f2;border-radius:6px;padding:6px 0}.pair:first-child{grid-column:2}.pair{display:grid;justify-items:center;align-content:start;gap:5px}.eq{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}.weights .eq{position:relative}.weights i{position:absolute;right:calc(100% + 5px)}.mat{font:14px/1.3 monospace;display:inline-block;border-left:2px solid;border-right:2px solid;padding:2px 5px;background:linear-gradient(currentColor,currentColor) left top/5px 1px,linear-gradient(currentColor,currentColor) left bottom/5px 1px,linear-gradient(currentColor,currentColor) right top/5px 1px,linear-gradient(currentColor,currentColor) right bottom/5px 1px;background-repeat:no-repeat}.mat table{border-collapse:collapse}.mat td{text-align:right;padding:0 3px}.calc{display:flex;align-items:center;flex-wrap:wrap;gap:10px 18px;margin:10px 0 0}.info{background:#eef2ee}summary{cursor:pointer;font-weight:650;color:#23584b}p{margin:8px 0}
+</style><main><h1>Displaycijfers: Herkenning van 0 tot 9</h1><section><div class="toolbar"><strong>Invoer</strong><span id="buttons" style="display:contents"></span><output id="prediction"></output></div>
+<div class="scroll"><div class="network"><svg class="drawing" id="drawing" viewBox="0 0 920 288" role="img" aria-label="Netwerk met zeven invoersegmenten, twee verborgen lagen en tien uitvoerscores"></svg>
+<div class="weights" id="weights"></div></div></div><div class="calc" id="calc"></div></section>
+<section class="info"><details><summary>Achtergrond bij de berekeningen</summary><p>De invoer X geeft voor elk segment aan of het brandt (1) of gedoofd is (0). We lezen de segmenten in de volgorde A tot en met G: boven, rechtsboven, rechtsonder, onder, linksonder, linksboven en midden.</p><p>De gewichten en biases zijn vooraf gekozen. De eerste verborgen laag berekent H = ReLU(XW₁ + B₁). De tweede laag berekent eerst Z = HW₂ + B₂ en dan K = ReLU(Z). ReLU vervangt elke negatieve component door nul. Kies bijvoorbeeld het cijfer 4 en vergelijk Z met K.</p><p>Elk cijfer j heeft na de tweede verborgen laag een eigen voorbeeldpunt (pⱼ, qⱼ). Voor K = (k₁, k₂) berekent het bijbehorende uitvoerneuron de score sⱼ = 2pⱼk₁ + 2qⱼk₂ − (pⱼ² + qⱼ²). Dat is k₁² + k₂² min de gekwadrateerde afstand tot het voorbeeldpunt. Het dichtstbijzijnde punt krijgt dus de hoogste score. De kolommen van W₃ en de componenten van B₃ staan in de volgorde 0 tot en met 9.</p></details></section></main>
+<script>
+const patterns=['abcdef','bc','abdeg','abcdg','bcfg','acdfg','acdefg','abc','abcdefg','abcdfg'];
+const segments=['10,3 46,3 51,8 45,13 12,13 6,8','48,15 54,9 54,43 49,48 44,43','49,52 54,57 54,91 48,86 44,57','12,87 45,87 51,92 46,97 10,97 6,92','6,52 11,57 11,84 5,90 1,86 1,58','5,10 11,16 11,42 6,48 1,43 1,15','12,45 44,45 49,50 44,55 12,55 6,50'];
+const letters=[...'abcdefg'];
+const inputs=patterns.map(on=>letters.map(s=>Number(on.includes(s))));
+const W1=[[1,0],[2,0],[4,0],[8,0],[0,1],[0,2],[0,4]],B1=[0,0];
+const W2=[[1,0],[-1,1]],B2=[-5,1];
+function affine(x,w,b){return b.map((v,j)=>x.reduce((sum,n,i)=>sum+n*w[i][j],v))}
+const relu=x=>x.map(v=>Math.max(0,v));
+function hidden(x){const H=relu(affine(x,W1,B1)), Z=affine(H,W2,B2);return {H,Z,K:relu(Z)}}
+const points=inputs.map(x=>hidden(x).K);
+const W3=[0,1].map(i=>points.map(p=>2*p[i])),B3=points.map(([p,q])=>-p*p-q*q);
+const el=id=>document.getElementById(id);
+function matrix(rows){return '<span class="mat"><table>'+rows.map(row=>'<tr>'+row.map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('')+'</table></span>'}
+function eq(name,rows){return '<span class="eq"><i>'+name+' =</i>'+matrix(rows)+'</span>'}
+el('weights').innerHTML=[[W1,B1],[W2,B2],[W3,B3]].map(([w,b],i)=>'<div class="pair">'+eq('W'+'₁₂₃'[i],w)+eq('B'+'₁₂₃'[i],[b])+'</div>').join('');
+const buttons=inputs.map((x,d)=>{const b=document.createElement('button');b.setAttribute('aria-label','Cijfer '+d);b.innerHTML='<svg viewBox="0 0 56 100" aria-hidden="true">'+segments.map((p,i)=>'<polygon points="'+p+'" fill="'+(x[i]?'#ff655c':'#35423b')+'"/>').join('')+'</svg>';b.onclick=()=>show(d);el('buttons').append(b);return b});
+const xs=[65,275,490,850];
+function draw(layers,winner){
+ const ys=layers.map(v=>v.map((_,i)=>132+(i-(v.length-1)/2)*(v.length===2?80:25)));
+ let lines='',nodes='';
+ layers.forEach((values,l)=>{values.forEach((val,i)=>{
+ const x=xs[l],y=ys[l][i],win=l===3&&i===winner;
+ if(l)ys[l-1].forEach(prev=>{lines+='<line x1="'+xs[l-1]+'" y1="'+prev+'" x2="'+x+'" y2="'+y+'" stroke="'+(win?'#27824d':'#c3d0c9')+'"/>'});
+ nodes+='<ellipse cx="'+x+'" cy="'+y+'" rx="'+(l===3?24:17)+'" ry="'+(l===3?11:12)+'" fill="'+(win?'#217446':'#f0f5f1')+'" stroke="#648274"/><text class="value '+(win?'winner':'')+'" x="'+x+'" y="'+y+'">'+val+'</text>';
+ if(l===0||l===3)nodes+='<text class="index" x="'+(l===0?x-35:x+34)+'" y="'+(y+5)+'">'+(l===0?letters[i].toUpperCase():'s'+'₀₁₂₃₄₅₆₇₈₉'[i])+'</text>';
+ });
+ nodes+='<text class="label" x="'+xs[l]+'" y="278">'+['Invoer X','Eerste verborgen laag','Tweede verborgen laag','Uitvoer'][l]+'</text>';
+ });
+ el('drawing').innerHTML=lines+nodes;
+}
+function show(d){const X=inputs[d],{H,Z,K}=hidden(X),S=affine(K,W3,B3),winner=S.indexOf(Math.max(...S));
+ buttons.forEach((b,i)=>b.setAttribute('aria-pressed',i===d));
+ el('prediction').textContent='Voorspelling '+winner;
+ draw([X,H,K,S],winner);
+ el('calc').innerHTML=[['X',X],['H',H],['Z',Z],['K',K],['S',S]].map(([name,v])=>eq(name,[v])).join('');
+}
+show(3);
+</script></html>
